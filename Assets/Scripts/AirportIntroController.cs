@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.UI;
@@ -16,6 +17,9 @@ public class AirportIntroController : MonoBehaviour
     public GameObject airportIntroPanel;
     public GameObject introContent;
 
+    [Header("Tutorial Title")]
+    public GameObject tutorialTitle;
+
     [Header("Text")]
     public TMP_Text stageTitle;
     public TMP_Text subtitleText;
@@ -29,8 +33,18 @@ public class AirportIntroController : MonoBehaviour
     [Header("Optional Gameplay UI")]
     public GameObject tutorialButton;
 
-    private double[] arrivalTimes = { 0, 4, 10 };
-    private double[] stopTimes = { 0, 6, 11 };
+    [Header("Gameplay Controller")]
+    public LevelOneController levelOneController;
+
+    private double[] arrivalTimes =
+    {
+        0, 4, 10
+    };
+
+    private double[] stopTimes =
+    {
+        0, 6, 11
+    };
 
     private string[] titles =
     {
@@ -43,12 +57,15 @@ public class AirportIntroController : MonoBehaviour
     {
         "Examine the X-ray images and use the clues to identify suspicious luggage.",
 
-        "Open the selected luggage and carefully inspect the items inside.",
+        "Open and inspect the luggage. Press SPACE to shake it.",
 
         "Classify the items into Allowed, Declare and Prohibited according to UK customs regulations."
     };
 
     private int currentStage = 0;
+
+    private double timelineTime = 0;
+
     private bool introActive = false;
     private bool waiting = false;
     private bool contentShown = false;
@@ -66,6 +83,9 @@ public class AirportIntroController : MonoBehaviour
         mainMenuPanel.SetActive(true);
         airportIntroPanel.SetActive(false);
 
+        if (tutorialTitle != null)
+            tutorialTitle.SetActive(false);
+
         if (tutorialButton != null)
             tutorialButton.SetActive(false);
     }
@@ -77,19 +97,20 @@ public class AirportIntroController : MonoBehaviour
 
         double duration = introDirector.duration;
 
-        Debug.Log("Timeline actual duration: " + duration);
-
         if (duration < 10)
         {
             Debug.LogError(
-                "Timeline is shorter than 10 seconds: " + duration
+                "Timeline is shorter than 10 seconds."
             );
+
             return;
         }
 
         stopTimes[2] = duration;
 
         currentStage = 0;
+        timelineTime = 0;
+
         introActive = true;
         waiting = true;
         contentShown = false;
@@ -97,10 +118,13 @@ public class AirportIntroController : MonoBehaviour
         mainMenuPanel.SetActive(false);
         airportIntroPanel.SetActive(true);
 
+        if (tutorialTitle != null)
+            tutorialTitle.SetActive(true);
+
         introDirector.Stop();
-        introDirector.time = 0;
         introDirector.Play();
-        introDirector.Evaluate();
+
+        EvaluateTimeline(0);
 
         skipIntroButton.gameObject.SetActive(true);
         skipIntroButton.interactable = true;
@@ -113,29 +137,36 @@ public class AirportIntroController : MonoBehaviour
         if (!introActive || waiting)
             return;
 
-        double nextTime = System.Math.Min(
-            introDirector.time + Time.deltaTime,
+        timelineTime = System.Math.Min(
+            timelineTime + Time.unscaledDeltaTime,
             stopTimes[currentStage]
         );
 
-        introDirector.time = nextTime;
-        introDirector.Evaluate();
+        EvaluateTimeline(timelineTime);
 
         if (!contentShown &&
-            nextTime >= arrivalTimes[currentStage])
+            timelineTime >= arrivalTimes[currentStage])
         {
             ShowContent();
         }
 
-        if (nextTime >= stopTimes[currentStage])
+        if (timelineTime >= stopTimes[currentStage])
         {
             waiting = true;
         }
     }
 
+    private void EvaluateTimeline(double time)
+    {
+        timelineTime = time;
+        introDirector.time = time;
+        introDirector.Evaluate();
+    }
+
     private void ShowContent()
     {
-        stageTitle.text = titles[currentStage];
+        stageTitle.text =
+            titles[currentStage];
 
         subtitleText.text =
             descriptions[currentStage];
@@ -149,7 +180,9 @@ public class AirportIntroController : MonoBehaviour
         );
 
         nextButtonText.text =
-            currentStage == 2 ? "Start Game" : "Next";
+            currentStage == 2
+            ? "Start Game"
+            : "Next";
 
         nextButton.interactable = true;
         previousButton.interactable = true;
@@ -173,8 +206,9 @@ public class AirportIntroController : MonoBehaviour
         if (!introActive || !contentShown)
             return;
 
-        introDirector.time = stopTimes[currentStage];
-        introDirector.Evaluate();
+        EvaluateTimeline(
+            stopTimes[currentStage]
+        );
 
         if (currentStage == 2)
         {
@@ -200,10 +234,9 @@ public class AirportIntroController : MonoBehaviour
 
         currentStage--;
 
-        introDirector.time =
-            stopTimes[currentStage];
-
-        introDirector.Evaluate();
+        EvaluateTimeline(
+            stopTimes[currentStage]
+        );
 
         waiting = true;
 
@@ -212,23 +245,47 @@ public class AirportIntroController : MonoBehaviour
 
     public void SkipIntro()
     {
-        if (introActive)
-            FinishIntro();
+        if (!introActive)
+            return;
+
+        HideTutorialTitle();
+
+        FinishIntro();
+    }
+
+    public void HideTutorialTitle()
+    {
+        if (tutorialTitle != null)
+            tutorialTitle.SetActive(false);
     }
 
     private void FinishIntro()
     {
+        if (levelOneController == null)
+        {
+            Debug.LogError(
+                "Level One Controller is not assigned."
+            );
+
+            return;
+        }
+
         introActive = false;
         waiting = false;
         contentShown = false;
 
-        introDirector.Pause();
+        introDirector.Stop();
 
         airportIntroPanel.SetActive(false);
+        mainMenuPanel.SetActive(false);
+
+        levelOneController.BeginLevelOne();
 
         if (tutorialButton != null)
             tutorialButton.SetActive(true);
 
-        Debug.Log("Airport introduction completed.");
+        Debug.Log(
+            "Airport introduction completed."
+        );
     }
 }
