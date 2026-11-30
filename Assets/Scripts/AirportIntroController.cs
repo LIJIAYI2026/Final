@@ -279,6 +279,7 @@ public class AirportIntroController : MonoBehaviour
         airportIntroPanel.SetActive(false);
         mainMenuPanel.SetActive(false);
 
+        HideTutorialTitle();
         levelOneController.BeginLevelOne();
 
         if (tutorialButton != null)
