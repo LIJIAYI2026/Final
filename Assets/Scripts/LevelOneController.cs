@@ -1,8 +1,8 @@
 using System.Collections;
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.Playables;
 using TMPro;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.UI;
 
 public class LevelOneController : MonoBehaviour
 {
@@ -34,265 +34,165 @@ public class LevelOneController : MonoBehaviour
     [Header("Settings")]
     public float feedbackDuration = 0.8f;
 
-    private readonly bool[] requiresInspection =
-    {
-        true,
-        false,
-        true
-    };
-
-    private int currentLuggage = 0;
-
-    private bool levelStarted = false;
-    private bool waitingForInspection = false;
-    private bool inputLocked = false;
-    private bool levelFinished = false;
+    private int currentLuggage;
+    private bool levelStarted;
+    private bool waitingForInspection;
+    private bool inputLocked;
+    private bool levelFinished;
 
     private void Start()
     {
-        gameplayPanel.SetActive(false);
-        scanCanvas.SetActive(false);
-        inspectionPanel.SetActive(false);
+        if (gameplayPanel != null)
+            gameplayPanel.SetActive(false);
+
+        if (scanCanvas != null)
+            scanCanvas.SetActive(false);
+
+        if (inspectionPanel != null)
+            inspectionPanel.SetActive(false);
     }
 
     public void BeginLevelOne()
     {
-        if (levelStarted)
+        if (levelStarted || !CheckSetup())
             return;
-
-        if (mainCamera == null ||
-            scanCameraPoint == null ||
-            gameplayPanel == null ||
-            scanCanvas == null ||
-            inspectionPanel == null ||
-            xrayImage == null ||
-            clearButton == null ||
-            inspectButton == null ||
-            levelText == null ||
-            progressText == null ||
-            feedbackText == null ||
-            inspectionText == null)
-        {
-            Debug.LogError(
-                "LevelOneController: Missing Inspector references."
-            );
-
-            return;
-        }
-
-        if (luggageImages == null ||
-            luggageImages.Length != 3)
-        {
-            Debug.LogError(
-                "Please assign exactly 3 X-ray images."
-            );
-
-            return;
-        }
-
-        for (int i = 0; i < luggageImages.Length; i++)
-        {
-            if (luggageImages[i] == null)
-            {
-                Debug.LogError(
-                    "Missing X-ray image: " + i
-                );
-
-                return;
-            }
-        }
 
         levelStarted = true;
-        levelFinished = false;
-        waitingForInspection = false;
-        inputLocked = false;
-
         currentLuggage = 0;
 
         if (introDirector != null)
             introDirector.Stop();
 
         ReturnToScan();
+    }
 
-        Debug.Log("Level 01 started.");
+    private bool CheckSetup()
+    {
+        if (sortingFlow == null || mainCamera == null ||
+            scanCameraPoint == null || gameplayPanel == null ||
+            scanCanvas == null || inspectionPanel == null ||
+            xrayImage == null || clearButton == null || inspectButton == null ||
+            levelText == null || progressText == null || feedbackText == null)
+        {
+            Debug.LogError("GameManager: Check the missing Inspector fields.");
+            return false;
+        }
+
+        if (luggageImages == null || luggageImages.Length == 0 ||
+            sortingFlow.luggageCases == null ||
+            sortingFlow.luggageCases.Length != luggageImages.Length)
+        {
+            Debug.LogError("Luggage Images and Luggage Cases must have the same size.");
+            return false;
+        }
+
+        for (int i = 0; i < luggageImages.Length; i++)
+        {
+            if (luggageImages[i] == null)
+            {
+                Debug.LogError("Missing X-ray image in Element " + i);
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void ReturnToScan()
     {
         sortingFlow.ShowScan();
         mainCamera.transform.SetPositionAndRotation(
-            scanCameraPoint.position,
-            scanCameraPoint.rotation
-        );
+            scanCameraPoint.position, scanCameraPoint.rotation);
 
         inspectionPanel.SetActive(false);
         gameplayPanel.SetActive(true);
         scanCanvas.SetActive(true);
 
-        ShowCurrentLuggage();
-    }
-
-    private void ShowCurrentLuggage()
-    {
-        if (currentLuggage >= luggageImages.Length)
-        {
-            FinishLevel();
-            return;
-        }
-
         waitingForInspection = false;
         inputLocked = false;
 
-        xrayImage.sprite =
-            luggageImages[currentLuggage];
-
+        xrayImage.sprite = luggageImages[currentLuggage];
         levelText.text = "LEVEL 01";
-
-        progressText.text =
-            "LUGGAGE " +
-            (currentLuggage + 1) +
-            "/3";
-
-        feedbackText.text =
-            "Examine the luggage and make your decision.";
-
+        progressText.text = "LUGGAGE " + (currentLuggage + 1) +
+                            "/" + luggageImages.Length;
+        feedbackText.text = "Examine the luggage and make your decision.";
         feedbackText.color = Color.white;
 
         clearButton.gameObject.SetActive(true);
         inspectButton.gameObject.SetActive(true);
-
         SetButtons(true);
     }
 
     public void ChooseClear()
     {
-        if (!CanChoose())
-            return;
-
-        if (requiresInspection[currentLuggage])
-        {
-            StartCoroutine(
-                WrongChoice(
-                    "Incorrect. Please examine the luggage again."
-                )
-            );
-        }
-        else
-        {
-            StartCoroutine(ClearCorrectly());
-        }
+        Choose(false);
     }
 
     public void ChooseInspect()
     {
-        if (!CanChoose())
+        Choose(true);
+    }
+
+    private void Choose(bool inspect)
+    {
+        if (!levelStarted || levelFinished || waitingForInspection || inputLocked)
             return;
 
-        if (!requiresInspection[currentLuggage])
+        StartCoroutine(CheckDecision(inspect));
+    }
+
+    private IEnumerator CheckDecision(bool inspect)
+    {
+        inputLocked = true;
+        SetButtons(false);
+
+        bool needsInspection = sortingFlow.NeedsInspection(currentLuggage);
+        bool correct = inspect == needsInspection;
+
+        if (correct)
         {
-            StartCoroutine(
-                WrongChoice(
-                    "Incorrect. This luggage can be cleared."
-                )
-            );
+            feedbackText.text = inspect
+                ? "Correct. Proceed to inspection."
+                : "Correct. Luggage cleared.";
+            feedbackText.color = new Color(0.35f, 1f, 0.55f);
         }
         else
         {
-            StartCoroutine(InspectCorrectly());
+            feedbackText.text = inspect
+                ? "Incorrect. This luggage can be cleared."
+                : "Incorrect. Please examine the luggage again.";
+            feedbackText.color = new Color(1f, 0.3f, 0.3f);
         }
-    }
 
-    private bool CanChoose()
-    {
-        return levelStarted &&
-               !levelFinished &&
-               !waitingForInspection &&
-               !inputLocked;
-    }
+        yield return new WaitForSecondsRealtime(feedbackDuration);
 
-    private IEnumerator WrongChoice(string message)
-    {
-        inputLocked = true;
-        SetButtons(false);
+        if (!correct)
+        {
+            inputLocked = false;
+            SetButtons(true);
+            yield break;
+        }
 
-        feedbackText.text = message;
-
-        feedbackText.color =
-            new Color(1f, 0.3f, 0.3f);
-
-        yield return new WaitForSecondsRealtime(
-            feedbackDuration
-        );
-
-        inputLocked = false;
-        SetButtons(true);
-    }
-
-    private IEnumerator ClearCorrectly()
-    {
-        inputLocked = true;
-        SetButtons(false);
-
-        feedbackText.text =
-            "Correct. Luggage cleared.";
-
-        feedbackText.color =
-            new Color(0.35f, 1f, 0.55f);
-
-        yield return new WaitForSecondsRealtime(
-            feedbackDuration
-        );
-
-        AdvanceLuggage();
-    }
-
-    private IEnumerator InspectCorrectly()
-    {
-        inputLocked = true;
-        SetButtons(false);
-
-        feedbackText.text =
-            "Correct. Proceed to inspection.";
-
-        feedbackText.color =
-            new Color(0.35f, 1f, 0.55f);
-
-        yield return new WaitForSecondsRealtime(
-            feedbackDuration
-        );
-
-        BeginInspection();
-    }
-
-    private void BeginInspection()
-    {
-        waitingForInspection = true;
-
-        gameplayPanel.SetActive(false);
-        scanCanvas.SetActive(false);
-
-        inspectionPanel.SetActive(false);
-        sortingFlow.ShowBag(currentLuggage);
-
-        inspectionText.text =
-            "INSPECTION STAGE\n\nLuggage " +
-            (currentLuggage + 1) +
-            "\n\nInspection gameplay coming later.";
-
-        Debug.Log(
-            "Inspecting luggage " +
-            (currentLuggage + 1)
-        );
+        if (inspect)
+        {
+            waitingForInspection = true;
+            gameplayPanel.SetActive(false);
+            scanCanvas.SetActive(false);
+            inspectionPanel.SetActive(false);
+            sortingFlow.ShowBag(currentLuggage);
+        }
+        else
+        {
+            AdvanceLuggage();
+        }
     }
 
     public void CompleteInspection()
     {
-        if (!waitingForInspection ||
-            levelFinished)
+        if (!waitingForInspection || levelFinished)
             return;
 
         waitingForInspection = false;
-
         AdvanceLuggage();
     }
 
@@ -300,48 +200,23 @@ public class LevelOneController : MonoBehaviour
     {
         currentLuggage++;
 
-        if (currentLuggage >= luggageImages.Length)
+        if (currentLuggage < luggageImages.Length)
         {
-            FinishLevel();
+            ReturnToScan();
             return;
         }
 
-        ReturnToScan();
+        levelFinished = true;
+        inputLocked = true;
+        gameplayPanel.SetActive(false);
+        scanCanvas.SetActive(false);
+        inspectionPanel.SetActive(false);
+        sortingFlow.ShowSortingButton();
     }
 
     private void SetButtons(bool enabled)
     {
         clearButton.interactable = enabled;
         inspectButton.interactable = enabled;
-    }
-
-    private void FinishLevel()
-    {
-        levelFinished = true;
-        inputLocked = true;
-        waitingForInspection = false;
-
-        mainCamera.transform.SetPositionAndRotation(
-            scanCameraPoint.position,
-            scanCameraPoint.rotation
-        );
-
-        inspectionPanel.SetActive(false);
-        scanCanvas.SetActive(false);
-
-        gameplayPanel.SetActive(true);
-
-        clearButton.gameObject.SetActive(false);
-        inspectButton.gameObject.SetActive(false);
-
-        progressText.text = "LUGGAGE 3/3";
-
-        feedbackText.text =
-            "LEVEL 01 COMPLETE";
-
-        feedbackText.color =
-            new Color(0.35f, 1f, 0.55f);
-
-        Debug.Log("Level 01 completed.");
     }
 }

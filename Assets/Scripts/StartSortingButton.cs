@@ -3,78 +3,81 @@ using UnityEngine;
 
 public class StartSortingButton : MonoBehaviour
 {
+    [System.Serializable]
+    public class LuggageCase
+    {
+        public GameObject suitcase;
+        public GameObject[] prohibitedItems;
+    }
+
     public Transform bagView;
     public Transform sortView;
     public Camera introCamera;
     public ItemController inspection;
     public GameObject nextButton;
     public GameObject sortingUI;
-
-    public GameObject suitcase1;
-    public GameObject suitcase3;
-    public GameObject[] suitcase1Items;
-    public GameObject[] suitcase3Items;
+    public LuggageCase[] luggageCases;
 
     private readonly HashSet<GameObject> foundItems = new HashSet<GameObject>();
     private int openBag = -1;
+    private bool sortingReady;
+
+    public bool NeedsInspection(int index)
+    {
+        return luggageCases[index].suitcase != null;
+    }
 
     public void ShowScan()
     {
         openBag = -1;
+        sortingReady = false;
         inspection.enabled = false;
         inspection.correctPanel.SetActive(false);
 
-        suitcase1.SetActive(false);
-        suitcase3.SetActive(false);
-        nextButton.SetActive(false);
+        foreach (LuggageCase luggage in luggageCases)
+        {
+            if (luggage.suitcase != null)
+                luggage.suitcase.SetActive(false);
+        }
 
         inspection.inspectionCamera.gameObject.SetActive(false);
         introCamera.gameObject.SetActive(true);
+        nextButton.SetActive(false);
         gameObject.SetActive(false);
     }
 
-    public void ShowBag(int xrayIndex)
+    public void ShowBag(int index)
     {
-        openBag = xrayIndex;
-
-        suitcase1.SetActive(xrayIndex == 0);
-        suitcase3.SetActive(xrayIndex == 2);
-
-        Camera bagCamera = inspection.inspectionCamera;
-        introCamera.gameObject.SetActive(false);
-        bagCamera.transform.SetPositionAndRotation(
-            bagView.position, bagView.rotation);
-        bagCamera.gameObject.SetActive(true);
-
+        openBag = index;
+        luggageCases[index].suitcase.SetActive(true);
+        MoveToView(bagView);
         inspection.enabled = true;
-        RefreshButtons();
+        UpdateButtons();
     }
 
     public void ConfirmFound(GameObject clickedItem)
     {
-        if (openBag != 0 && openBag != 2)
+        if (openBag < 0)
             return;
 
-        GameObject[] items = openBag == 0 ? suitcase1Items : suitcase3Items;
-
-        foreach (GameObject item in items)
+        foreach (GameObject item in luggageCases[openBag].prohibitedItems)
         {
             if (item != null && clickedItem.transform.IsChildOf(item.transform))
             {
                 foundItems.Add(item);
                 item.SetActive(false);
-                RefreshButtons();
+                UpdateButtons();
                 return;
             }
         }
     }
 
-    private bool FoundAll(GameObject[] items)
+    private bool FoundAll(LuggageCase luggage)
     {
-        if (items == null || items.Length == 0)
+        if (luggage.prohibitedItems == null || luggage.prohibitedItems.Length == 0)
             return false;
 
-        foreach (GameObject item in items)
+        foreach (GameObject item in luggage.prohibitedItems)
         {
             if (item == null || !foundItems.Contains(item))
                 return false;
@@ -83,28 +86,46 @@ public class StartSortingButton : MonoBehaviour
         return true;
     }
 
-    private void RefreshButtons()
+    private void UpdateButtons()
     {
-        bool suitcase1Done = FoundAll(suitcase1Items);
-        bool suitcase3Done = FoundAll(suitcase3Items);
+        bool bagDone = FoundAll(luggageCases[openBag]);
+        bool lastXray = openBag == luggageCases.Length - 1;
 
-        nextButton.SetActive(openBag == 0 && suitcase1Done);
-        gameObject.SetActive(openBag == 2 && suitcase1Done && suitcase3Done);
+        nextButton.SetActive(bagDone && !lastXray);
+
+        if (bagDone && lastXray)
+            ShowSortingButton();
+    }
+
+    public void ShowSortingButton()
+    {
+        foreach (LuggageCase luggage in luggageCases)
+        {
+            if (luggage.suitcase != null && !FoundAll(luggage))
+                return;
+        }
+
+        sortingReady = true;
+        gameObject.SetActive(true);
     }
 
     public void GoToSorting()
     {
-        if (openBag != 2 || !FoundAll(suitcase1Items) || !FoundAll(suitcase3Items))
+        if (!sortingReady)
             return;
 
-        openBag = -1;
         inspection.enabled = false;
         inspection.correctPanel.SetActive(false);
-
-        inspection.inspectionCamera.transform.SetPositionAndRotation(
-            sortView.position, sortView.rotation);
-
+        MoveToView(sortView);
         sortingUI.SetActive(true);
         gameObject.SetActive(false);
+    }
+
+    private void MoveToView(Transform view)
+    {
+        Camera camera = inspection.inspectionCamera;
+        introCamera.gameObject.SetActive(false);
+        camera.transform.SetPositionAndRotation(view.position, view.rotation);
+        camera.gameObject.SetActive(true);
     }
 }
