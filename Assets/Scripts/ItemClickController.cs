@@ -3,6 +3,7 @@ using UnityEngine;
 public class ItemController : MonoBehaviour
 {
     public Camera inspectionCamera;
+    public StartSortingButton sortingFlow;
     public GameObject correctPanel;
     public AudioSource audioSource;
     public AudioClip wrongSound;
@@ -55,7 +56,12 @@ public class ItemController : MonoBehaviour
     public void ConfirmYes()
     {
         if (selectedItem != null)
-            selectedItem.SetActive(false);
+        {
+            if (sortingFlow != null)
+                sortingFlow.ConfirmFound(selectedItem);
+            else
+                selectedItem.SetActive(false);
+        }
 
         ClosePanel();
     }

@@ -4,10 +4,6 @@ using UnityEngine.InputSystem;
 public class SortItemDrag : MonoBehaviour
 {
     private Camera sortCamera;
-    void Awake()
-    {
-        sortCamera = Camera.main;
-    }
     public BoxCollider correctArea;
     public AudioClip wrongSound;
 
@@ -20,6 +16,7 @@ public class SortItemDrag : MonoBehaviour
 
     void Update()
     {
+        sortCamera = Camera.main;
         Mouse mouse = Mouse.current;
         if (mouse == null || sortCamera == null || correctArea == null || placed)
             return;
