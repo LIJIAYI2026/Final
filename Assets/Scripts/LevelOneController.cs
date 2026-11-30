@@ -7,6 +7,7 @@ using TMPro;
 public class LevelOneController : MonoBehaviour
 {
     [Header("Camera")]
+    public StartSortingButton sortingFlow;
     public Camera mainCamera;
     public Transform scanCameraPoint;
     public PlayableDirector introDirector;
@@ -118,6 +119,7 @@ public class LevelOneController : MonoBehaviour
 
     private void ReturnToScan()
     {
+        sortingFlow.ShowScan();
         mainCamera.transform.SetPositionAndRotation(
             scanCameraPoint.position,
             scanCameraPoint.rotation
@@ -269,7 +271,8 @@ public class LevelOneController : MonoBehaviour
         gameplayPanel.SetActive(false);
         scanCanvas.SetActive(false);
 
-        inspectionPanel.SetActive(true);
+        inspectionPanel.SetActive(false);
+        sortingFlow.ShowBag(currentLuggage);
 
         inspectionText.text =
             "INSPECTION STAGE\n\nLuggage " +
