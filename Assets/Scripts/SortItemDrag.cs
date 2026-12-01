@@ -9,6 +9,7 @@ public class SortItemDrag : MonoBehaviour
 
     private bool dragging;
     private bool placed;
+    public bool IsPlaced => placed;
     private Vector3 startPosition;
     private Vector3 grabOffset;
     private Plane dragPlane;
@@ -80,18 +81,57 @@ public class SortItemDrag : MonoBehaviour
             }
         }
 
+
         if (chosenArea == correctArea)
         {
-            float floorY = correctArea.bounds.min.y;
-            transform.position = new Vector3(
-                dropPoint.x, floorY + heightAboveBottom, dropPoint.z);
+            Physics.SyncTransforms();
+
+            Collider itemCollider = GetComponent<Collider>();
+
+            if (itemCollider != null)
+            {
+                Bounds itemBounds = itemCollider.bounds;
+                Bounds areaBounds = correctArea.bounds;
+
+                Vector3 offset = transform.position - itemBounds.center;
+
+                float minX = areaBounds.min.x + itemBounds.extents.x;
+                float maxX = areaBounds.max.x - itemBounds.extents.x;
+
+                float minZ = areaBounds.min.z + itemBounds.extents.z;
+                float maxZ = areaBounds.max.z - itemBounds.extents.z;
+
+                float targetX = minX <= maxX
+                    ? Mathf.Clamp(dropPoint.x, minX, maxX)
+                    : areaBounds.center.x;
+
+                float targetZ = minZ <= maxZ
+                    ? Mathf.Clamp(dropPoint.z, minZ, maxZ)
+                    : areaBounds.center.z;
+
+                transform.position = new Vector3(
+                    targetX + offset.x,
+                    areaBounds.min.y + itemBounds.extents.y + offset.y,
+                    targetZ + offset.z
+                );
+            }
+            else
+            {
+                transform.position = new Vector3(
+                    dropPoint.x,
+                    correctArea.bounds.min.y + heightAboveBottom,
+                    dropPoint.z
+                );
+            }
+
             placed = true;
         }
+
         else
         {
             transform.position = startPosition;
 
-            // 只有放进了错误的筐才响。
+            // It only beeps when you put the wrong item in the basket.
             if (chosenArea != null && wrongSound != null)
             {
                 AudioSource.PlayClipAtPoint(wrongSound, sortCamera.transform.position);

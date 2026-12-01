@@ -264,7 +264,7 @@ Material:
     - _ReflectFaceColor: {r: 0, g: 0, b: 0, a: 1}
     - _ReflectOutlineColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
-    - _UnderlayColor: {r: 0.25701106, g: 0.33707243, b: 0.7106918, a: 1}
+    - _UnderlayColor: {r: 0.24973297, g: 0.28177285, b: 0.4339623, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!28 &8965891310406754057
