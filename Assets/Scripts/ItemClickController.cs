@@ -17,7 +17,7 @@ public class ItemController : MonoBehaviour
 
     void Update()
     {
-        // 提示框打开时，先等玩家选 Yes 或 No。
+        // When the dialogue box appears, wait for the player to select ‘Yes’ or ‘No’ first.
         if (correctPanel.activeSelf)
             return;
 

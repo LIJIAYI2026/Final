@@ -62,6 +62,7 @@ public class StartSortingButton : MonoBehaviour
 
         foreach (GameObject item in luggageCases[openBag].prohibitedItems)
         {
+            // The clicked collider may be on the item itself or on one of its children.
             if (item != null && clickedItem.transform.IsChildOf(item.transform))
             {
                 foundItems.Add(item);
